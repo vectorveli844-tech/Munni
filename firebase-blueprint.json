@@ -1,0 +1,137 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public trekker profile for shared routes and community trail reports (no PII).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "preferredTheme": { "type": "string", "enum": ["light", "black"] },
+        "hapticsEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "preferredTheme", "hapticsEnabled", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Private emergency contacts, wearable device preferences, and gear checklist state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "emergencyContactName": { "type": "string", "maxLength": 80 },
+        "emergencyContactPhone": { "type": "string", "maxLength": 32 },
+        "bloodType": { "type": "string", "maxLength": 10 },
+        "wearableDeviceName": { "type": "string", "maxLength": 80 },
+        "gearCheckedIds": { "type": "array" },
+        "permitsObtainedIds": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "updatedAt"]
+    },
+    "RecordedRoute": {
+      "title": "RecordedRoute",
+      "description": "Recorded hiking, trekking, or paragliding GPS track with elevation metrics.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "adventureType": { "type": "string", "enum": ["hiking", "trekking", "cycling", "paragliding", "overland"] },
+        "visibility": { "type": "string", "enum": ["private", "shared", "public"] },
+        "shareCode": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "distanceKm": { "type": "number" },
+        "elevationGainM": { "type": "number" },
+        "maxElevationM": { "type": "number" },
+        "durationSec": { "type": "number" },
+        "gpxData": { "type": "string", "maxLength": 180000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "title", "region", "adventureType", "visibility", "shareCode", "distanceKm", "elevationGainM", "maxElevationM", "durationSec", "gpxData", "createdAt"]
+    },
+    "LodgeBooking": {
+      "title": "LodgeBooking",
+      "description": "Teahouse or mountain lodge reservation along a Nepal trekking corridor.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lodgeId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lodgeName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "checkInDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "nights": { "type": "number" },
+        "guests": { "type": "number" },
+        "status": { "type": "string", "enum": ["confirmed", "cancelled"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "lodgeId", "lodgeName", "region", "checkInDate", "nights", "guests", "status", "createdAt", "updatedAt"]
+    },
+    "TrailReport": {
+      "title": "TrailReport",
+      "description": "Community-driven trail condition report and hazard alert with optional compressed photo.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "trailName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "severity": { "type": "string", "enum": ["clear", "caution", "hazard"] },
+        "hazardType": { "type": "string", "minLength": 2, "maxLength": 50 },
+        "description": { "type": "string", "minLength": 4, "maxLength": 600 },
+        "photoDataUrl": { "type": "string", "maxLength": 180000 },
+        "lat": { "type": "number" },
+        "lon": { "type": "number" },
+        "confirmCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "region", "trailName", "severity", "hazardType", "description", "confirmCount", "createdAt"]
+    },
+    "SosAlert": {
+      "title": "SosAlert",
+      "description": "Emergency SOS beacon transmission storing exact coordinates and dispatch channel.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lat": { "type": "number" },
+        "lon": { "type": "number" },
+        "elevationM": { "type": "number" },
+        "channel": { "type": "string", "enum": ["cellular", "satellite_relay"] },
+        "message": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "status": { "type": "string", "enum": ["active", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "lat", "lon", "elevationM", "channel", "message", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public trekker profile document"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII and personal emergency/gear settings"
+    },
+    "/routes/{routeId}": {
+      "schema": { "$ref": "#/entities/RecordedRoute" },
+      "description": "Recorded GPS routes with visibility-gated sharing"
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/LodgeBooking" },
+      "description": "User mountain lodge & teahouse bookings"
+    },
+    "/trail_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/TrailReport" },
+      "description": "Community trail condition and hazard reports"
+    },
+    "/sos_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/SosAlert" },
+      "description": "User emergency SOS coordinate dispatches"
+    }
+  }
+}

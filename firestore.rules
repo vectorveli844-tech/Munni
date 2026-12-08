@@ -1,0 +1,256 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Helpers (Anti-Update-Gap)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'preferredTheme', 'hapticsEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'preferredTheme', 'hapticsEnabled', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.preferredTheme in ['light', 'black']
+        && data.hapticsEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'emergencyContactName', 'emergencyContactPhone', 'bloodType', 'wearableDeviceName', 'gearCheckedIds', 'permitsObtainedIds', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && (!('emergencyContactName' in data) || (data.emergencyContactName is string && data.emergencyContactName.size() <= 80))
+        && (!('emergencyContactPhone' in data) || (data.emergencyContactPhone is string && data.emergencyContactPhone.size() <= 32))
+        && (!('bloodType' in data) || (data.bloodType is string && data.bloodType.size() <= 10))
+        && (!('wearableDeviceName' in data) || (data.wearableDeviceName is string && data.wearableDeviceName.size() <= 80))
+        && (!('gearCheckedIds' in data) || (data.gearCheckedIds is list && data.gearCheckedIds.size() <= 100 && (data.gearCheckedIds.size() == 0 || data.gearCheckedIds[0] is string)))
+        && (!('permitsObtainedIds' in data) || (data.permitsObtainedIds is list && data.permitsObtainedIds.size() <= 40 && (data.permitsObtainedIds.size() == 0 || data.permitsObtainedIds[0] is string)))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecordedRoute(data) {
+      return data.keys().hasAll(['ownerId', 'ownerName', 'title', 'region', 'adventureType', 'visibility', 'shareCode', 'distanceKm', 'elevationGainM', 'maxElevationM', 'durationSec', 'gpxData', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'ownerName', 'title', 'region', 'adventureType', 'visibility', 'shareCode', 'distanceKm', 'elevationGainM', 'maxElevationM', 'durationSec', 'gpxData', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 60
+        && data.adventureType in ['hiking', 'trekking', 'cycling', 'paragliding', 'overland']
+        && data.visibility in ['private', 'shared', 'public']
+        && data.shareCode is string && data.shareCode.size() >= 4 && data.shareCode.size() <= 16 && data.shareCode.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 2000
+        && data.elevationGainM is number && data.elevationGainM >= 0 && data.elevationGainM <= 25000
+        && data.maxElevationM is number && data.maxElevationM >= 0 && data.maxElevationM <= 9000
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 8640000
+        && data.gpxData is string && data.gpxData.size() >= 20 && data.gpxData.size() <= 180000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLodgeBooking(data) {
+      return data.keys().hasAll(['userId', 'lodgeId', 'lodgeName', 'region', 'checkInDate', 'nights', 'guests', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'lodgeId', 'lodgeName', 'region', 'checkInDate', 'nights', 'guests', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.lodgeId)
+        && data.lodgeName is string && data.lodgeName.size() >= 2 && data.lodgeName.size() <= 120
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 60
+        && data.checkInDate is string && data.checkInDate.size() >= 8 && data.checkInDate.size() <= 20
+        && data.nights is number && data.nights >= 1 && data.nights <= 60
+        && data.guests is number && data.guests >= 1 && data.guests <= 16
+        && data.status in ['confirmed', 'cancelled']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrailReport(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'region', 'trailName', 'severity', 'hazardType', 'description', 'confirmCount', 'createdAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'region', 'trailName', 'severity', 'hazardType', 'description', 'photoDataUrl', 'lat', 'lon', 'confirmCount', 'createdAt'])
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 60
+        && data.trailName is string && data.trailName.size() >= 2 && data.trailName.size() <= 120
+        && data.severity in ['clear', 'caution', 'hazard']
+        && data.hazardType is string && data.hazardType.size() >= 2 && data.hazardType.size() <= 50
+        && data.description is string && data.description.size() >= 4 && data.description.size() <= 600
+        && (!('photoDataUrl' in data) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 180000))
+        && (!('lat' in data) || (data.lat is number && data.lat >= 25 && data.lat <= 31))
+        && (!('lon' in data) || (data.lon is number && data.lon >= 79 && data.lon <= 89))
+        && data.confirmCount is number && data.confirmCount >= 0 && data.confirmCount <= 100000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSosAlert(data) {
+      return data.keys().hasAll(['userId', 'lat', 'lon', 'elevationM', 'channel', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'lat', 'lon', 'elevationM', 'channel', 'message', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lon is number && data.lon >= -180 && data.lon <= 180
+        && data.elevationM is number && data.elevationM >= -500 && data.elevationM <= 9000
+        && data.channel in ['cellular', 'satellite_relay']
+        && data.message is string && data.message.size() >= 2 && data.message.size() <= 400
+        && data.status in ['active', 'resolved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Public User Profiles (No PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredTheme', 'hapticsEnabled', 'updatedAt']);
+      allow delete: if false;
+
+      // 1b. Private User Info (PII & personal gear/permits)
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isSignedIn() && request.auth.uid == userId;
+        allow list: if isValidId(userId) && isSignedIn() && request.auth.uid == userId;
+        allow create: if isValidId(userId) && isValidId(docId)
+          && isVerifiedUser()
+          && request.auth.uid == userId
+          && isValidUserPrivateInfo(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId)
+          && isVerifiedUser()
+          && request.auth.uid == userId
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['emergencyContactName', 'emergencyContactPhone', 'bloodType', 'wearableDeviceName', 'gearCheckedIds', 'permitsObtainedIds', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    // 2. Recorded Routes (Visibility-gated sharing)
+    match /routes/{routeId} {
+      allow get: if isValidId(routeId) && (
+        existing().visibility == 'public' ||
+        existing().visibility == 'shared' ||
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+      allow list: if (existing().visibility == 'public') || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(routeId)
+        && isVerifiedUser()
+        && isValidRecordedRoute(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(routeId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid
+        && isValidRecordedRoute(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['visibility', 'title']);
+      allow delete: if isValidId(routeId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+
+    // 3. Lodge Bookings (Owner-isolated with terminal state lock)
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(bookingId)
+        && isVerifiedUser()
+        && isValidLodgeBooking(incoming())
+        && incoming().status == 'confirmed'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(bookingId)
+        && isVerifiedUser()
+        && existing().userId == request.auth.uid
+        && existing().status != 'cancelled'
+        && isValidLodgeBooking(incoming())
+        && incoming().userId == existing().userId
+        && incoming().lodgeId == existing().lodgeId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().status == 'cancelled'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 4. Community Trail Condition Reports (Public read, verified write, upvote action)
+    match /trail_reports/{reportId} {
+      allow get: if isValidId(reportId);
+      allow list: if true;
+      allow create: if isValidId(reportId)
+        && isVerifiedUser()
+        && isValidTrailReport(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().confirmCount == 1
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(reportId)
+        && isVerifiedUser()
+        && isValidTrailReport(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && (
+          (incoming().diff(existing()).affectedKeys().hasOnly(['confirmCount']) && incoming().confirmCount == existing().confirmCount + 1) ||
+          (existing().authorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['severity', 'description']))
+        );
+      allow delete: if isValidId(reportId) && isVerifiedUser() && existing().authorId == request.auth.uid;
+    }
+
+    // 5. Emergency SOS Alerts (Owner-isolated with terminal state lock)
+    match /sos_alerts/{alertId} {
+      allow get: if isValidId(alertId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(alertId)
+        && isVerifiedUser()
+        && isValidSosAlert(incoming())
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(alertId)
+        && isVerifiedUser()
+        && existing().userId == request.auth.uid
+        && existing().status != 'resolved'
+        && isValidSosAlert(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().status == 'resolved'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

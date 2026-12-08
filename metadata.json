@@ -1,0 +1,6 @@
+{
+  "name": "HimalTrail Nepal",
+  "description": "Offline Himalayan hiking, trekking, and paragliding navigation with topographic maps, GPX export, lodge booking, permits, community alerts, and SOS safety.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
